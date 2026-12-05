@@ -140,15 +140,5 @@ average, so one thread does about 6.5 pages/s). With 3 hosts politeness allows o
 every 100 ms per host: 3 × 10 = **30 pages/s at most**, so from about 8 threads on extra threads only
 wait. The limit is the rule, not the code. Current numbers: see [REQUIREMENTS.md](REQUIREMENTS.md).
 
-## Stretch goals
 
-- [x] Shallow pages first (`withShallowFirst(true)` / `--shallow-first`): per-host queues ordered by depth
-- [ ] `robots.txt` rules: fetch `/robots.txt` once per host before its first page, skip disallowed paths
-- [ ] Save the queue to disk and resume: on `stop()`, write the visited URLs and the queued URLs; on start, load them
-- [ ] Real HTTP: implement `Fetcher` with `java.net.http.HttpClient` and extract `href` links from the HTML
 
-## Things to learn more about
-
-- Termination detection (the `pending` counter is a simple form of it; look up "distributed termination detection")
-- URL normalization (RFC 3986, section 6)
-- Per-host rate limiting (token bucket, leaky bucket)
