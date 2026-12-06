@@ -4,4 +4,3 @@ target/
 *.iml
 .vscode/
 benchmark-results.csv
-requirements-report.md
