@@ -73,8 +73,8 @@ final class Frontier {
                     long pending, boolean paused, boolean stopped, boolean budgetExhausted) {
     }
 
-    private final ReentrantLock lock = new ReentrantLock();
-    private final Condition changed = lock.newCondition();
+    private final ReentrantLock lock;
+    private final Condition changed;
 
     private final Map<String, HostState> hosts = new HashMap<>();
     private final ArrayDeque<HostState> ready = new ArrayDeque<>();
@@ -99,6 +99,17 @@ final class Frontier {
     private boolean budgetExhausted;
 
     Frontier(long maxPages, int maxPerHost, long politenessMs, boolean shallowFirst) {
+        this(maxPages, maxPerHost, politenessMs, shallowFirst, new ReentrantLock());
+    }
+
+    /**
+     * @param lock the lock that guards all frontier state. Normally a private
+     * lock; in the single-global-lock version the Crawler passes the one global
+     * lock it also uses for every other piece of shared data.
+     */
+    Frontier(long maxPages, int maxPerHost, long politenessMs, boolean shallowFirst, ReentrantLock lock) {
+        this.lock = lock;
+        this.changed = lock.newCondition();
         this.maxPages = maxPages;
         this.maxPerHost = maxPerHost;
         this.politenessNanos = TimeUnit.MILLISECONDS.toNanos(politenessMs);
