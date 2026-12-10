@@ -1,17 +1,18 @@
 package crawler.app;
 
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
 import crawler.core.CrawlResult;
 import crawler.core.Crawler;
 import crawler.core.CrawlerOptions;
 import crawler.verify.FetchLogVerifier;
 import crawler.web.FakeWeb;
 
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
-
 /**
- * Demo: crawls a generated FakeWeb, prints live stats every second, then checks the server log.
+ * Demo: crawls a generated FakeWeb, prints live stats every second, then checks
+ * the server log.
  *
  * <pre>
  * Options (all optional):
@@ -24,6 +25,9 @@ import java.util.concurrent.atomic.AtomicReference;
  *   --naive            use the buggy contains-then-add visited check
  *   --shallow-first    fetch shallow pages first within each host
  *   --demo-pause       pause for 2 s after 3 s, to show pause/resume
+ *   --race-demo        a small, crowded web with fast pages and politeness OFF, so many workers
+ *                      find the same links at the same moment. Use with --naive to show the
+ *                      checker catching duplicate fetches; without --naive it shows 0 duplicates.
  * </pre>
  */
 public final class Main {
@@ -38,17 +42,29 @@ public final class Main {
         boolean naive = false;
         boolean shallowFirst = false;
         boolean demoPause = false;
+        boolean raceDemo = false;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
-                case "--threads" -> threads = Integer.parseInt(args[++i]);
-                case "--max-pages" -> maxPages = Integer.parseInt(args[++i]);
-                case "--max-depth" -> maxDepth = Integer.parseInt(args[++i]);
-                case "--hosts" -> hosts = Integer.parseInt(args[++i]);
-                case "--pages" -> pages = Integer.parseInt(args[++i]);
-                case "--seed" -> seed = Long.parseLong(args[++i]);
-                case "--naive" -> naive = true;
-                case "--shallow-first" -> shallowFirst = true;
-                case "--demo-pause" -> demoPause = true;
+                case "--threads" ->
+                    threads = Integer.parseInt(args[++i]);
+                case "--max-pages" ->
+                    maxPages = Integer.parseInt(args[++i]);
+                case "--max-depth" ->
+                    maxDepth = Integer.parseInt(args[++i]);
+                case "--hosts" ->
+                    hosts = Integer.parseInt(args[++i]);
+                case "--pages" ->
+                    pages = Integer.parseInt(args[++i]);
+                case "--seed" ->
+                    seed = Long.parseLong(args[++i]);
+                case "--naive" ->
+                    naive = true;
+                case "--shallow-first" ->
+                    shallowFirst = true;
+                case "--demo-pause" ->
+                    demoPause = true;
+                case "--race-demo" ->
+                    raceDemo = true;
                 default -> {
                     System.err.println("Unknown option: " + args[i]);
                     System.exit(2);
@@ -56,11 +72,23 @@ public final class Main {
             }
         }
 
-        FakeWeb web = FakeWeb.config().seed(seed).hosts(hosts).pages(pages).build();
-        List<String> seeds = List.of(web.homePage(0), web.homePage(1), web.homePage(2));
+        FakeWeb web;
+        List<String> seeds;
         CrawlerOptions options = CrawlerOptions.defaults()
                 .withNaiveVisitedCheck(naive)
                 .withShallowFirst(shallowFirst);
+        if (raceDemo) {
+            // Same setup as NaiveModeTest: 4 hosts, many shared links, 1-5 ms pages, no politeness.
+            // With politeness on, workers finish pages ~18 ms apart and almost never collide,
+            // so the visited-set race would stay invisible.
+            web = FakeWeb.config().seed(seed).hosts(4).pages(400).links(6, 12).noFailures().delayMs(1, 5).build();
+            seeds = web.homePages();
+            options = options.withPolitenessMs(0).withMaxPerHost(Math.max(2, threads));
+            System.out.println("RACE DEMO: crowded web, politeness OFF" + (naive ? ", NAIVE visited check" : ", atomic visited check"));
+        } else {
+            web = FakeWeb.config().seed(seed).hosts(hosts).pages(pages).build();
+            seeds = List.of(web.homePage(0), web.homePage(1), web.homePage(2));
+        }
         Crawler crawler = new Crawler(web, options);
 
         System.out.printf("FakeWeb: %d pages on %d hosts. Crawling from %s with %d threads%s%s%n%n",
@@ -99,7 +127,9 @@ public final class Main {
 
         // Check the crawl against the server's own log.
         Map<String, Integer> truth = maxPages > 0 ? null : web.reachable(seeds, md < 0 ? Integer.MAX_VALUE : md);
-        if (truth != null) System.out.printf("%nFakeWeb says %d URLs are reachable from the seeds.%n", truth.size());
+        if (truth != null) {
+            System.out.printf("%nFakeWeb says %d URLs are reachable from the seeds.%n", truth.size());
+        }
         System.out.println("\nServer log check:");
         System.out.println(FetchLogVerifier.verify(web, truth, options.maxRetries(), options.maxPerHost(),
                 options.politenessMs()));

@@ -1,11 +1,16 @@
 # Concurrent Web Crawler (Java)
 
+[![CI](https://github.com/Elen-2204/Web-Crawler-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/Elen-2204/Web-Crawler-Project/actions/workflows/ci.yml)
+
 A multi-threaded crawler that visits every page reachable from some start pages, quickly, while
 never fetching a page twice, never hitting one website too hard, and knowing exactly when it is done.
 It runs against `FakeWeb`, an in-memory internet with thousands of pages, random delays and failures.
 
-For the exam, see **[REQUIREMENTS.md](REQUIREMENTS.md)**: functional and non-functional requirements
-with targets, measured results, how each one is measured, and likely questions.
+For the exam:
+- **[DESIGN.md](DESIGN.md)**: system diagrams, shared data and what protects it, rejected alternatives, why no race or deadlock
+- **[REQUIREMENTS.md](REQUIREMENTS.md)** and **[requirements-report.md](requirements-report.md)**: requirements with targets and measured results
+- **[lock-benchmark-results.md](lock-benchmark-results.md)**: our design vs a single global lock
+- **[LEARNING.md](LEARNING.md)**: our "Learn on your own" log
 
 ## Requirements
 
@@ -23,6 +28,8 @@ mvn -q compile exec:java -Dexec.mainClass=crawler.app.Benchmark # pages/s vs thr
 
 # Measure every requirement on THIS machine and write requirements-report.md (~5 min)
 mvn -q compile exec:java -Dexec.mainClass=crawler.app.RequirementsReport
+mvn -q compile exec:java "-Dexec.mainClass=crawler.app.LockBenchmark"   # our design vs one global lock (~3 min)
+mvn -q compile exec:java "-Dexec.args=--race-demo --naive"             # naive mode: the checker catches duplicates
 ```
 
 Demo options: `--threads N --max-pages N --max-depth N --hosts N --pages N --seed N --naive --shallow-first --demo-pause`.
